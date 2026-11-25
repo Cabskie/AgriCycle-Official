@@ -1,0 +1,19 @@
+<?php
+require_once 'includes/db.php'; require_once 'includes/functions.php';
+$q=trim($_GET['q']??''); $type=$_GET['type']??'';
+$sql="SELECT l.*,u.name provider FROM listings l JOIN users u ON u.id=l.provider_id WHERE l.status='approved' AND (l.availability_until IS NULL OR l.availability_until>=CURRENT_DATE)"; $params=[];
+if($q){$sql.=" AND (l.title LIKE ? OR l.waste_type LIKE ? OR l.location LIKE ?)";$x="%$q%";$params=[$x,$x,$x];}
+if($type){$sql.=" AND l.waste_type=?";$params[]=$type;} $sql.=" ORDER BY l.created_at DESC";
+$stmt=$pdo->prepare($sql);$stmt->execute($params);$listings=$stmt->fetchAll(PDO::FETCH_ASSOC);
+$pageTitle='AgriCycle | Crop Waste Marketplace'; require 'includes/header.php';
+?>
+<main>
+<section class="hero"><div class="hero-leaf leaf-a"></div><div class="hero-leaf leaf-b"></div><div class="container hero-grid">
+<div><div class="eyebrow"><span></span> Community crop waste exchange</div><h1>Turn agricultural waste<br>into <em>new value.</em></h1><p>Find, offer, and reuse crop waste with farmers and verified members across Tanauan, Leyte.</p>
+<form class="search-box" method="get"><div class="search-field"><span>⌕</span><input name="q" value="<?=h($q)?>" placeholder="Search rice straw, husks, stalks..."></div><button class="btn btn-green">Search materials</button></form>
+</div><div class="hero-art"><div class="sun"></div><div class="hill hill-1"></div><div class="hill hill-2"></div><div class="rice-badge">♻<strong>Waste<br><span>into worth</span></strong></div></div>
+</div></section>
+<section class="market-section"><div class="container"><div class="section-heading"><div><p class="eyebrow-text">AVAILABLE NOW</p><h2>Browse crop waste</h2></div><a href="listings.php" class="text-link">Post an offer →</a></div>
+<div class="filter-row"><a class="filter-pill <?=!$type?'active':''?>" href="index.php">All materials</a><?php foreach(['Rice straw','Rice husks','Corn stalk','Coconut residue','Banana stem'] as $t):?><a class="filter-pill <?=$type===($t==='Rice husks'?'Rice husks':$t)?'active':''?>" href="?type=<?=urlencode($t==='Rice husks'?'Rice husks':$t)?>"><?=h($t)?></a><?php endforeach;?></div>
+<div class="row g-4"><?php foreach($listings as$l):?><div class="col-md-6 col-lg-4"><article class="listing-card"><div class="listing-visual"><span class="type-tag"><?=h($l['waste_type'])?></span><?php if(!empty($l['image'])):?><img src="listing_image.php?id=<?=intval($l['id'])?>" alt="<?=h($l['title'])?>" class="listing-image"><?php else:?><div class="visual-icon">🌾</div><?php endif;?></div><div class="listing-body"><div class="listing-meta"><span>● <?=h($l['location'])?></span><span><?=h($l['price'])?></span></div><h3><?=h($l['title'])?></h3><p><?=h($l['quantity'])?> available</p><div class="provider"><div class="avatar"><?=h(strtoupper(substr($l['provider'],0,1)))?></div><div><small>Offered by</small><strong><a href="profile.php?id=<?=intval($l['provider_id'])?>" class="provider-profile-link"><?=h($l['provider'])?></a></strong></div><?php if(currentUser()):?><a class="circle-btn" href="requests.php?listing=<?=intval($l['id'])?>" title="Request this listing">→</a><?php else:?><a class="circle-btn" href="login.php" title="Log in to request">→</a><?php endif;?></div><div class="listing-actions"><?php if(currentUser()):?><a href="comments.php?target_type=listing&amp;target_id=<?=intval($l['id'])?>">Comments</a><?php $role=currentUser()['role']??'';if(!in_array($role,['moderator','admin'],true)):?><a href="report.php?target_type=listing&amp;target_id=<?=intval($l['id'])?>&amp;reported_user_id=<?=intval($l['provider_id'])?>">Report</a><?php endif;else:?><a href="login.php">Comments</a><?php endif;?></div></div></article></div><?php endforeach;if(!$listings):?><div class="empty-state"><h3>No listings found</h3><p>Try another search or check back soon.</p></div><?php endif;?></div></div></section>
+</main><?php require 'includes/footer.php'; ?>

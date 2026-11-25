@@ -1,0 +1,123 @@
+<?php
+require_once 'includes/db.php';
+require_once 'includes/functions.php';
+require_once 'includes/email.php';
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+  try {
+    $email = normalizeEmail($_POST['email'] ?? '');
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+      throw new InvalidArgumentException('Invalid email address');
+    }
+    $phone = normalizePhone($_POST['phone'] ?? '');
+    if (!preg_match('/^09\d{9}$/', $phone)) {
+      flash('error', 'Enter a valid Philippine mobile number (09XXXXXXXXX).');
+      header('Location: register.php');
+      exit;
+    }
+    $age = (int)($_POST['age'] ?? 0);
+    if ($age < 13 || $age > 120) {
+      flash('error', 'Enter a valid age between 13 and 120.');
+      header('Location: register.php');
+      exit;
+    }
+    $address = '';
+    $existingUsers = $pdo->query('SELECT email,phone FROM users')->fetchAll(PDO::FETCH_ASSOC);
+    foreach ($existingUsers as $registeredUser) {
+      if (normalizeEmail($registeredUser['email']) === $email) {
+        flash('error', 'This Gmail account is already registered.');
+        header('Location: register.php');
+        exit;
+      }
+      if (normalizePhone($registeredUser['phone']) === $phone) {
+        flash('error', 'This phone number is already registered.');
+        header('Location: register.php');
+        exit;
+      }
+    }
+    $name = trim($_POST['name'] ?? '');
+    $password = (string)($_POST['password'] ?? '');
+    $barangay = trim($_POST['barangay'] ?? '');
+    if ($name === '' || strlen($name) > 100 || strlen($email) > 150 || strlen($password) < 6 || strlen($password) > 1024) {
+      throw new InvalidArgumentException('Name and a password of at least 6 characters are required');
+    }
+    if (!in_array($barangay, barangayOptions(), true)) {
+      throw new InvalidArgumentException('Choose a valid barangay');
+    }
+    $stmt = $pdo->prepare('INSERT INTO users(name,email,password,phone,barangay,address,age,role,status,email_verified) VALUES(?,?,?,?,?,?,?,?,?,0)');
+    $stmt->execute([$name, $email, password_hash($password, PASSWORD_DEFAULT), $phone, $barangay, $address, $age, 'member', 'pending']);
+    $newUserId = (int)$pdo->lastInsertId();
+    $pin = str_pad((string)random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+    $pdo->prepare('UPDATE otp_codes SET used=1 WHERE user_id=? AND used=0')->execute([$newUserId]);
+    $issuedAt = time();
+    $pdo->prepare('INSERT INTO otp_codes(user_id,code_hash,channel,expires_at,attempts,used,created_at) VALUES(?,?,?,?,0,0,?)')
+      ->execute([$newUserId, password_hash($pin, PASSWORD_DEFAULT), 'email', date('Y-m-d H:i:s', $issuedAt + 600), date('Y-m-d H:i:s', $issuedAt)]);
+    $mailErrorMessage = null;
+    try {
+      $sent = sendVerificationEmail($email, $name, $pin);
+      if (!$sent) {
+        $mailErrorMessage = 'Gmail SMTP is not configured. Please contact the site administrator.';
+      }
+    } catch (Throwable $mailError) {
+      error_log('AgriCycle verification email delivery failed: ' . $mailError->getMessage());
+      $sent = false;
+      $mailErrorMessage = 'Gmail email delivery failed. Please contact the site administrator, then request a new PIN.';
+    }
+    notify($pdo, $newUserId, $sent ? 'Email verification PIN sent' : 'Email verification PIN not sent', $sent ? 'Check your Gmail inbox for the 6-digit PIN.' : $mailErrorMessage, $sent ? 'verification' : 'general');
+    if (!$sent) {
+      flash('error', $mailErrorMessage);
+    }
+    regenerateSession();
+    rotateCsrfToken();
+    $_SESSION['user'] = [
+      'id' => $newUserId, 'name' => $name, 'email' => $email, 'phone' => $phone,
+      'role' => 'member', 'status' => 'pending', 'barangay' => $barangay,
+      'address' => $address, 'age' => $age, 'hide_phone' => 0, 'hide_address' => 0,
+      'profile_picture' => null, 'email_verified' => 0,
+    ];
+    $_SESSION['_last_activity'] = time();
+    $_SESSION['pending_email_user'] = $newUserId;
+    flash('success', 'Registration submitted. Enter the email verification PIN to continue.');
+    header('Location: verification.php');
+    exit;
+  } catch (Throwable $e) {
+    flash('error', 'Email or phone number is already registered or details are incomplete.');
+  }
+}
+
+$pageTitle = 'Register | AgriCycle';
+require 'includes/header.php';
+?>
+<main class="auth-page register-page"><section class="auth-card"><div class="auth-brand"><span class="brand-mark">A</span><strong>AgriCycle</strong></div><h1>Join the community</h1><p>Your account will be reviewed by a barangay moderator.</p><?php if($e=flash('error')):?><div class="alert alert-danger"><?=h($e)?></div><?php endif;?>
+<form method="post">
+  <?=csrfField()?>
+  <div class="row g-3">
+    <div class="col-md-6"><label for="registerName">Full name</label><input class="form-control" id="registerName" name="name" required></div>
+    <div class="col-md-3"><label for="registerAge">Age</label><input class="form-control" id="registerAge" name="age" type="number" min="13" max="120" required></div>
+    <div class="col-md-3"><label for="registerPhone">Phone</label><input class="form-control" id="registerPhone" name="phone" type="tel" inputmode="tel" maxlength="13" pattern="(?:09[0-9]{9}|\+63[0-9]{10}|63[0-9]{10})" title="Enter 09 followed by 9 digits, or +63 followed by 10 digits." placeholder="09XXXXXXXXX" required></div>
+    <div class="col-12"><label for="registerEmail">Email address</label><input class="form-control" id="registerEmail" type="email" name="email" required></div>
+    <div class="col-md-6"><label for="registerBarangay">Barangay</label><select class="form-control" id="registerBarangay" name="barangay" required><option value="">Select barangay</option><?php foreach(barangayOptions() as$barangay):?><option value="<?=h($barangay)?>"><?=h($barangay)?></option><?php endforeach;?></select></div>
+    <div class="col-12">
+      <label for="registerPassword">Password</label>
+      <div class="input-group">
+        <input class="form-control" id="registerPassword" type="password" name="password" minlength="6" maxlength="1024" autocomplete="new-password" required>
+        <button class="btn btn-outline-green" id="toggleRegisterPassword" type="button" aria-label="Show password" aria-pressed="false">Show</button>
+      </div>
+    </div>
+  </div>
+  <button class="btn btn-green w-100 mt-3">Submit registration</button>
+</form>
+<div class="auth-switch">Already registered? <a href="login.php">Log in</a></div>
+</section></main>
+<script>
+  const registerPassword = document.getElementById('registerPassword');
+  const toggleRegisterPassword = document.getElementById('toggleRegisterPassword');
+  toggleRegisterPassword.addEventListener('click', () => {
+    const showPassword = registerPassword.type === 'password';
+    registerPassword.type = showPassword ? 'text' : 'password';
+    toggleRegisterPassword.textContent = showPassword ? 'Hide' : 'Show';
+    toggleRegisterPassword.setAttribute('aria-label', showPassword ? 'Hide password' : 'Show password');
+    toggleRegisterPassword.setAttribute('aria-pressed', String(showPassword));
+  });
+</script>
+<?php require 'includes/footer.php'; ?>
