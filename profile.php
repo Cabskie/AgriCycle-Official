@@ -147,7 +147,7 @@ require 'includes/header.php';
   <div class="profile-layout">
     <div class="profile-sidebar-column">
     <aside class="profile-card">
-      <div class="profile-picture-wrap"><?php if(!empty($profile['profile_picture'])):?><img src="<?=h($profile['profile_picture'])?>" alt="<?=h($profile['name'])?>" class="profile-picture"><?php else:?><div class="profile-picture profile-placeholder"><?=h(strtoupper(substr($profile['name'],0,1)))?></div><?php endif;?></div>
+      <div class="profile-picture-wrap"><?php if(!empty($profile['profile_picture'])):?><img src="profile_picture.php?id=<?=intval($profile['id'])?>" alt="<?=h($profile['name'])?>" class="profile-picture"><?php else:?><div class="profile-picture profile-placeholder"><?=h(strtoupper(substr($profile['name'],0,1)))?></div><?php endif;?></div>
       <h2><?=h($profile['name'])?></h2>
       <div class="profile-info">
         <span><strong>Age</strong><?=!empty($profile['age'])?intval($profile['age']):'Not specified'?></span>
