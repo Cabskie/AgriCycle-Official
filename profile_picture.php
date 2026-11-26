@@ -1,16 +1,23 @@
 <?php
 require_once __DIR__.'/includes/db.php';
 require_once __DIR__.'/includes/functions.php';
-requireLogin();
+$viewer=currentUser();
 
 if(isset($_GET['id'])){
   $profileId=filter_input(INPUT_GET,'id',FILTER_VALIDATE_INT);
+}elseif($viewer){
+  $profileId=(int)$viewer['id'];
 }else{
-  $profileId=(int)currentUser()['id'];
+  http_response_code(404);
+  exit;
 }
 if(!$profileId||$profileId<1){http_response_code(404);exit;}
 
-$stmt=$pdo->prepare('SELECT profile_picture FROM users WHERE id=?');
+if($viewer){
+  $stmt=$pdo->prepare('SELECT profile_picture FROM users WHERE id=?');
+}else{
+  $stmt=$pdo->prepare("SELECT u.profile_picture FROM users u WHERE u.id=? AND EXISTS (SELECT 1 FROM listings l WHERE l.provider_id=u.id AND l.status='approved' AND (l.availability_until IS NULL OR l.availability_until>=CURRENT_DATE))");
+}
 $stmt->execute([$profileId]);
 $image=$stmt->fetchColumn();
 if(!is_string($image)||!preg_match('#^uploads/profiles/([a-f0-9]{32})\.(jpg|png|webp)$#D',$image,$matches)){

@@ -25,7 +25,7 @@ The project does not appear to integrate with external REST APIs. It does use th
 | jsDelivr CDN | Delivers Bootstrap CSS and JavaScript | A browser fetches these assets from the CDN. |
 | Google Fonts | Delivers DM Sans and Manrope | A browser fetches font files from Google. |
 | PHP PDO | Reads and writes SQLite or MySQL data | Database access interface, not a third-party hosted API. |
-| Internal PHP routes | Handle application actions and image delivery | For example, `listing_image.php`, `profile_picture.php`, and `profile_gallery_image.php` serve protected images; they are not external APIs. |
+| Internal PHP routes | Handle application actions and image delivery | For example, `listing_image.php`, `profile_picture.php`, and `profile_gallery_image.php` serve images under route-specific access checks; they are not external APIs. |
 
 No map, payment, SMS, social-login, or third-party authentication integration was found in the project files reviewed.
 
@@ -123,7 +123,7 @@ These are implementation details, not a substitute for deployment configuration,
 - `listings.php`: listing creation and management.
 - `requests.php`: listing requests and exchange workflow.
 - `listing_image.php`: controlled listing image delivery.
-- `profile_picture.php`: controlled profile picture delivery.
+- `profile_picture.php`: controlled profile picture delivery, including public display for providers with active approved listings.
 - `profile_gallery_image.php`: profile gallery image delivery.
 - `admin.php`, `account_review.php`, and `review_reports.php`: moderation workflows.
 - `assets/styles.css`: application styling and responsive layouts.
