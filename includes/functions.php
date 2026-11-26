@@ -123,6 +123,52 @@ function findIncompleteRegistrationId(PDO $pdo,string $email,string $phone): ?in
   }
   return $matches[0]??null;
 }
+function emailUsedByAnotherAccount(PDO $pdo,string $email,?int $excludeUserId=null): bool {
+  $users=$pdo->query('SELECT id,email,backup_email FROM users')->fetchAll(PDO::FETCH_ASSOC);
+  foreach($users as$user){
+    if($excludeUserId!==null&&(int)$user['id']===$excludeUserId) continue;
+    if(normalizeEmail($user['email'])===$email||(!empty($user['backup_email'])&&normalizeEmail($user['backup_email'])===$email)) return true;
+  }
+  return false;
+}
+function findUserByEmail(PDO $pdo,string $email,bool $backupOnly=false): ?array {
+  $users=$pdo->query('SELECT id,name,email,backup_email,backup_email_verified,status,email_verified FROM users')->fetchAll(PDO::FETCH_ASSOC);
+  foreach($users as$user){
+    if($backupOnly){
+      if(!empty($user['backup_email'])&&(int)$user['backup_email_verified']===1&&normalizeEmail($user['backup_email'])===$email) return $user;
+    }elseif(normalizeEmail($user['email'])===$email){
+      return $user;
+    }
+  }
+  return null;
+}
+function createRecoveryCode(PDO $pdo,int $userId,string $purpose,string $targetEmail): string {
+  $now=time();
+  $recent=$pdo->prepare('SELECT COUNT(*) FROM recovery_codes WHERE user_id=? AND purpose=? AND created_at>=?');
+  $recent->execute([$userId,$purpose,date('Y-m-d H:i:s',$now-3600)]);
+  if((int)$recent->fetchColumn()>=5) throw new RuntimeException('PIN request limit reached. Please try again later.');
+  $last=$pdo->prepare('SELECT created_at FROM recovery_codes WHERE user_id=? AND purpose=? ORDER BY id DESC LIMIT 1');
+  $last->execute([$userId,$purpose]);
+  $lastIssued=$last->fetchColumn();
+  if($lastIssued&&strtotime($lastIssued)>$now-60) throw new RuntimeException('Please wait at least 60 seconds before requesting another PIN.');
+  $pdo->prepare('UPDATE recovery_codes SET used=1 WHERE user_id=? AND purpose=? AND used=0')->execute([$userId,$purpose]);
+  $pin=str_pad((string)random_int(0,999999),6,'0',STR_PAD_LEFT);
+  $pdo->prepare('INSERT INTO recovery_codes(user_id,purpose,target_email,code_hash,expires_at,attempts,used,created_at) VALUES(?,?,?,?,?,0,0,?)')
+    ->execute([$userId,$purpose,$targetEmail,password_hash($pin,PASSWORD_DEFAULT),date('Y-m-d H:i:s',$now+600),date('Y-m-d H:i:s',$now)]);
+  return $pin;
+}
+function consumeRecoveryCode(PDO $pdo,int $userId,string $purpose,string $pin): ?array {
+  $stmt=$pdo->prepare('SELECT * FROM recovery_codes WHERE user_id=? AND purpose=? AND used=0 ORDER BY id DESC LIMIT 1');
+  $stmt->execute([$userId,$purpose]);
+  $code=$stmt->fetch(PDO::FETCH_ASSOC);
+  if(!$code||strtotime($code['expires_at'])<time()||(int)$code['attempts']>=5) return null;
+  if(preg_match('/^\d{6}$/D',$pin)!==1||!password_verify($pin,$code['code_hash'])){
+    $pdo->prepare('UPDATE recovery_codes SET attempts=attempts+1 WHERE id=?')->execute([$code['id']]);
+    return null;
+  }
+  $pdo->prepare('UPDATE recovery_codes SET used=1 WHERE id=? AND used=0')->execute([$code['id']]);
+  return $code;
+}
 function isSeriousNotification(array $notification){
   $type=strtolower($notification['type']??'');
   $title=strtolower($notification['title']??'');

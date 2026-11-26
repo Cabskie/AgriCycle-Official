@@ -145,6 +145,7 @@ require 'includes/header.php';
   <?php if($m=flash('success')):?><div class="alert alert-success"><?=h($m)?></div><?php endif;?>
   <?php if($m=flash('error')):?><div class="alert alert-danger"><?=h($m)?></div><?php endif;?>
   <div class="profile-layout">
+    <div class="profile-sidebar-column">
     <aside class="profile-card">
       <div class="profile-picture-wrap"><?php if(!empty($profile['profile_picture'])):?><img src="<?=h($profile['profile_picture'])?>" alt="<?=h($profile['name'])?>" class="profile-picture"><?php else:?><div class="profile-picture profile-placeholder"><?=h(strtoupper(substr($profile['name'],0,1)))?></div><?php endif;?></div>
       <h2><?=h($profile['name'])?></h2>
@@ -155,8 +156,7 @@ require 'includes/header.php';
         <span><strong>Phone</strong><?=!$isOwner&&!empty($profile['hide_phone'])?'Hidden':h($profile['phone']?:'Not specified')?></span>
       </div>
     </aside>
-    <div class="profile-main">
-      <section class="profile-section">
+      <section class="profile-section profile-about">
         <h2 class="subheading">About</h2>
         <div class="profile-detail-grid">
           <div><strong>Short bio</strong><p><?=!$isOwner&&!empty($profile['hide_bio'])?'Hidden':nl2br(h($profile['bio']?:'Not provided'))?></p></div>
@@ -165,6 +165,8 @@ require 'includes/header.php';
           <div><strong>Crop-waste interests</strong><p><?=!$isOwner&&!empty($profile['hide_crop_waste_interests'])?'Hidden':nl2br(h($profile['crop_waste_interests']?:'Not provided'))?></p></div>
         </div>
       </section>
+    </div>
+    <div class="profile-main">
       <?php if($isOwner||empty($profile['hide_stats'])):?><section class="profile-section">
         <h2 class="subheading">Activity</h2>
         <div class="profile-stats">
@@ -208,10 +210,11 @@ require 'includes/header.php';
       <?php if($isOwner):?><section class="profile-edit table-card"><form method="post"><?=csrfField()?>
         <input type="hidden" name="profile_action" value="change_password">
         <h2 class="subheading">Change password</h2>
+        <p>Manage your primary email and set a verified backup email for account recovery. <a href="account_email.php">Manage email addresses</a></p>
         <div class="row g-3">
-          <div class="col-12"><label for="currentPassword">Current password</label><input class="form-control" id="currentPassword" type="password" name="current_password" autocomplete="current-password" required></div>
-          <div class="col-md-6"><label for="newPassword">New password</label><input class="form-control" id="newPassword" type="password" name="new_password" minlength="6" maxlength="1024" autocomplete="new-password" required></div>
-          <div class="col-md-6"><label for="confirmPassword">Confirm new password</label><input class="form-control" id="confirmPassword" type="password" name="confirm_password" minlength="6" maxlength="1024" autocomplete="new-password" required></div>
+          <div class="col-12"><label for="currentPassword">Current password</label><div class="input-group"><input class="form-control" id="currentPassword" type="password" name="current_password" autocomplete="current-password" required><button class="btn btn-outline-green" type="button" data-password-toggle="currentPassword" aria-label="Show password" aria-pressed="false">Show</button></div></div>
+          <div class="col-md-6"><label for="newPassword">New password</label><div class="input-group"><input class="form-control" id="newPassword" type="password" name="new_password" minlength="6" maxlength="1024" autocomplete="new-password" required><button class="btn btn-outline-green" type="button" data-password-toggle="newPassword" aria-label="Show password" aria-pressed="false">Show</button></div></div>
+          <div class="col-md-6"><label for="confirmPassword">Confirm new password</label><div class="input-group"><input class="form-control" id="confirmPassword" type="password" name="confirm_password" minlength="6" maxlength="1024" autocomplete="new-password" required><button class="btn btn-outline-green" type="button" data-password-toggle="confirmPassword" aria-label="Show password" aria-pressed="false">Show</button></div></div>
         </div>
         <button class="btn btn-green mt-3">Change password</button>
       </form></section><?php endif;?>

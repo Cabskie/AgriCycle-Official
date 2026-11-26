@@ -9,6 +9,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
       throw new InvalidArgumentException('Invalid email address');
     }
+    $backupEmail = normalizeEmail($_POST['backup_email'] ?? '');
+    if ($backupEmail !== '' && (!filter_var($backupEmail, FILTER_VALIDATE_EMAIL) || strlen($backupEmail) > 150)) {
+      throw new InvalidArgumentException('Enter a valid backup email address.');
+    }
+    if ($backupEmail !== '' && $backupEmail === $email) {
+      throw new InvalidArgumentException('Use a different email address for your backup email.');
+    }
     $phone = normalizePhone($_POST['phone'] ?? '');
     if (!preg_match('/^09\d{9}$/', $phone)) {
       flash('error', 'Enter a valid Philippine mobile number (09XXXXXXXXX).');
@@ -33,24 +40,45 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     $pin = str_pad((string)random_int(0, 999999), 6, '0', STR_PAD_LEFT);
     $issuedAt = time();
+    $sendBackupPin = $backupEmail !== '';
     $pdo->beginTransaction();
     try {
       $incompleteRegistrationId = findIncompleteRegistrationId($pdo, $email, $phone);
+      if (emailUsedByAnotherAccount($pdo, $email, $incompleteRegistrationId)) {
+        throw new RuntimeException('This email address is already associated with another account.');
+      }
+      if ($backupEmail !== '' && emailUsedByAnotherAccount($pdo, $backupEmail, $incompleteRegistrationId)) {
+        throw new RuntimeException('This backup email is already associated with another account.');
+      }
       if ($incompleteRegistrationId !== null) {
-        $stmt = $pdo->prepare("UPDATE users SET name=?,email=?,password=?,phone=?,barangay=?,address=?,age=?,role='member',status='pending',email_verified=0 WHERE id=? AND role='member' AND status='pending' AND email_verified=0");
-        $stmt->execute([$name, $email, password_hash($password, PASSWORD_DEFAULT), $phone, $barangay, $address, $age, $incompleteRegistrationId]);
+        $existingBackupStmt=$pdo->prepare('SELECT backup_email,backup_email_verified FROM users WHERE id=?');
+        $existingBackupStmt->execute([$incompleteRegistrationId]);
+        $existingBackup=$existingBackupStmt->fetch(PDO::FETCH_ASSOC);
+        if($backupEmail!==''&&$existingBackup&&normalizeEmail($existingBackup['backup_email']??'')===$backupEmail&&(int)$existingBackup['backup_email_verified']===0){
+          $activeBackupCode=$pdo->prepare('SELECT id FROM recovery_codes WHERE user_id=? AND purpose=? AND target_email=? AND used=0 AND expires_at>=? ORDER BY id DESC LIMIT 1');
+          $activeBackupCode->execute([$incompleteRegistrationId,'set_backup_email',$backupEmail,date('Y-m-d H:i:s',$issuedAt)]);
+          $sendBackupPin=(bool)$activeBackupCode->fetchColumn();
+        }
+        $stmt = $pdo->prepare("UPDATE users SET name=?,email=?,backup_email=?,backup_email_verified=0,password=?,phone=?,barangay=?,address=?,age=?,role='member',status='pending',email_verified=0 WHERE id=? AND role='member' AND status='pending' AND email_verified=0");
+        $stmt->execute([$name, $email, $backupEmail ?: null, password_hash($password, PASSWORD_DEFAULT), $phone, $barangay, $address, $age, $incompleteRegistrationId]);
         if ($stmt->rowCount() !== 1) {
           throw new RuntimeException('The incomplete registration could not be updated.');
         }
         $newUserId = $incompleteRegistrationId;
       } else {
-        $stmt = $pdo->prepare('INSERT INTO users(name,email,password,phone,barangay,address,age,role,status,email_verified) VALUES(?,?,?,?,?,?,?,?,?,0)');
-        $stmt->execute([$name, $email, password_hash($password, PASSWORD_DEFAULT), $phone, $barangay, $address, $age, 'member', 'pending']);
+        $stmt = $pdo->prepare('INSERT INTO users(name,email,backup_email,backup_email_verified,password,phone,barangay,address,age,role,status,email_verified) VALUES(?,?,?,?,?,?,?,?,?,?,?,0)');
+        $stmt->execute([$name, $email, $backupEmail ?: null, 0, password_hash($password, PASSWORD_DEFAULT), $phone, $barangay, $address, $age, 'member', 'pending']);
         $newUserId = (int)$pdo->lastInsertId();
       }
       $pdo->prepare('UPDATE otp_codes SET used=1 WHERE user_id=? AND used=0')->execute([$newUserId]);
+      if($backupEmail===''){
+        $pdo->prepare('UPDATE recovery_codes SET used=1 WHERE user_id=? AND purpose=? AND used=0')->execute([$newUserId,'set_backup_email']);
+      }
       $pdo->prepare('INSERT INTO otp_codes(user_id,code_hash,channel,expires_at,attempts,used,created_at) VALUES(?,?,?,?,0,0,?)')
         ->execute([$newUserId, password_hash($pin, PASSWORD_DEFAULT), 'email', date('Y-m-d H:i:s', $issuedAt + 600), date('Y-m-d H:i:s', $issuedAt)]);
+      if ($sendBackupPin) {
+        $backupPin = createRecoveryCode($pdo, $newUserId, 'set_backup_email', $backupEmail);
+      }
       $pdo->commit();
     } catch (Throwable $e) {
       if ($pdo->inTransaction()) {
@@ -69,6 +97,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       $sent = false;
       $mailErrorMessage = 'Gmail email delivery failed. Please contact the site administrator, then request a new PIN.';
     }
+    if ($sendBackupPin) {
+      try {
+        if (!sendVerificationEmail($backupEmail, $name, $backupPin, 'backup email verification')) {
+          throw new RuntimeException('Could not send the backup email PIN.');
+        }
+      } catch (Throwable $backupMailError) {
+        error_log('AgriCycle backup email PIN delivery failed: ' . $backupMailError->getMessage());
+        $mailErrorMessage = 'Your registration was saved, but we could not send the backup email PIN. You can resend it from the verification page.';
+      }
+    }
     notify($pdo, $newUserId, $sent ? 'Email verification PIN sent' : 'Email verification PIN not sent', $sent ? 'Check your Gmail inbox for the 6-digit PIN.' : $mailErrorMessage, $sent ? 'verification' : 'general');
     if (!$sent) {
       flash('error', $mailErrorMessage);
@@ -77,6 +115,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     rotateCsrfToken();
     $_SESSION['user'] = [
       'id' => $newUserId, 'name' => $name, 'email' => $email, 'phone' => $phone,
+      'backup_email' => $backupEmail ?: null, 'backup_email_verified' => 0,
       'role' => 'member', 'status' => 'pending', 'barangay' => $barangay,
       'address' => $address, 'age' => $age, 'hide_phone' => 0, 'hide_address' => 0,
       'profile_picture' => null, 'email_verified' => 0,
@@ -104,6 +143,7 @@ require 'includes/header.php';
     <div class="col-md-3"><label for="registerAge">Age</label><input class="form-control" id="registerAge" name="age" type="number" min="13" max="120" required></div>
     <div class="col-md-3"><label for="registerPhone">Phone</label><input class="form-control" id="registerPhone" name="phone" type="tel" inputmode="tel" maxlength="13" pattern="(?:09[0-9]{9}|\+63[0-9]{10}|63[0-9]{10})" title="Enter 09 followed by 9 digits, or +63 followed by 10 digits." placeholder="09XXXXXXXXX" required></div>
     <div class="col-12"><label for="registerEmail">Email address</label><input class="form-control" id="registerEmail" type="email" name="email" required></div>
+    <div class="col-12"><label for="registerBackupEmail">Backup email (optional)</label><input class="form-control" id="registerBackupEmail" type="email" name="backup_email" autocomplete="email" placeholder="Use an address you can access if you lose your primary email"><small class="form-text text-muted">We will send a separate PIN to verify it before it can be used for recovery.</small></div>
     <div class="col-md-6"><label for="registerBarangay">Barangay</label><select class="form-control" id="registerBarangay" name="barangay" required><option value="">Select barangay</option><?php foreach(barangayOptions() as$barangay):?><option value="<?=h($barangay)?>"><?=h($barangay)?></option><?php endforeach;?></select></div>
     <div class="col-12">
       <label for="registerPassword">Password</label>

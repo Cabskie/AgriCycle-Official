@@ -21,6 +21,7 @@ if (!$usingMysql) {
     if(!array_filter($userColumns,function($column){return $column['name']==='email_verified';})){$pdo->exec("ALTER TABLE users ADD COLUMN email_verified INTEGER DEFAULT 1");}
     $profileColumns=[
         'age'=>'INTEGER','address'=>'TEXT','profile_picture'=>'TEXT','hide_phone'=>'INTEGER DEFAULT 0','hide_address'=>'INTEGER DEFAULT 0',
+        'backup_email'=>'TEXT','backup_email_verified'=>'INTEGER NOT NULL DEFAULT 0',
         'bio'=>'TEXT','gender'=>'TEXT','farm_business'=>'TEXT','crop_waste_interests'=>'TEXT',
         'hide_bio'=>'INTEGER DEFAULT 0','hide_gender'=>'INTEGER DEFAULT 0','hide_farm_business'=>'INTEGER DEFAULT 0',
         'hide_crop_waste_interests'=>'INTEGER DEFAULT 0','hide_stats'=>'INTEGER DEFAULT 0','hide_gallery'=>'INTEGER DEFAULT 0'
@@ -45,6 +46,8 @@ if (!$usingMysql) {
     if(!array_filter($commentColumns,function($column){return $column['name']==='image';})){$pdo->exec("ALTER TABLE comments ADD COLUMN image TEXT");}
     $pdo->exec("CREATE TABLE IF NOT EXISTS reports (id INTEGER PRIMARY KEY AUTOINCREMENT, reporter_id INTEGER NOT NULL, reported_user_id INTEGER NOT NULL, target_type TEXT, target_id INTEGER, reason TEXT NOT NULL, details TEXT, status TEXT DEFAULT 'pending', created_at TEXT DEFAULT CURRENT_TIMESTAMP)");
     $pdo->exec("CREATE TABLE IF NOT EXISTS otp_codes (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, code_hash TEXT NOT NULL, channel TEXT NOT NULL DEFAULT 'email', expires_at TEXT NOT NULL, attempts INTEGER DEFAULT 0, used INTEGER DEFAULT 0, created_at TEXT DEFAULT CURRENT_TIMESTAMP)");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS recovery_codes (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, purpose TEXT NOT NULL, target_email TEXT NOT NULL, code_hash TEXT NOT NULL, expires_at TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, used INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
+    $pdo->exec("CREATE INDEX IF NOT EXISTS idx_recovery_codes_user_purpose ON recovery_codes(user_id,purpose,used,created_at)");
     $pdo->exec("CREATE TABLE IF NOT EXISTS login_attempts (id INTEGER PRIMARY KEY AUTOINCREMENT, email_hash CHAR(64) NOT NULL, ip_hash CHAR(64) NOT NULL, attempted_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
     $pdo->exec("CREATE INDEX IF NOT EXISTS idx_login_attempts_email_time ON login_attempts(email_hash, attempted_at)");
     $pdo->exec("CREATE INDEX IF NOT EXISTS idx_login_attempts_ip_time ON login_attempts(ip_hash, attempted_at)");
@@ -52,6 +55,7 @@ if (!$usingMysql) {
 }else{
     $mysqlProfileColumns=[
         'bio'=>'TEXT NULL','gender'=>'VARCHAR(80) NULL','farm_business'=>'TEXT NULL','crop_waste_interests'=>'TEXT NULL',
+        'backup_email'=>'VARCHAR(150) NULL','backup_email_verified'=>'TINYINT(1) NOT NULL DEFAULT 0',
         'hide_bio'=>'TINYINT(1) NOT NULL DEFAULT 0','hide_gender'=>'TINYINT(1) NOT NULL DEFAULT 0',
         'hide_farm_business'=>'TINYINT(1) NOT NULL DEFAULT 0','hide_crop_waste_interests'=>'TINYINT(1) NOT NULL DEFAULT 0',
         'hide_stats'=>'TINYINT(1) NOT NULL DEFAULT 0','hide_gallery'=>'TINYINT(1) NOT NULL DEFAULT 0'
@@ -69,6 +73,7 @@ if (!$usingMysql) {
     if(!$columnExists->fetchColumn()){$pdo->exec("ALTER TABLE listings ADD COLUMN availability_until DATE NULL");}
     $pdo->exec("UPDATE listings SET availability_until=DATE_ADD(CURRENT_DATE, INTERVAL 30 DAY) WHERE availability_until IS NULL");
     $pdo->exec("CREATE TABLE IF NOT EXISTS profile_gallery (id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, user_id INT UNSIGNED NOT NULL, image VARCHAR(255) NOT NULL, caption VARCHAR(255), created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS recovery_codes (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, user_id INT UNSIGNED NOT NULL, purpose VARCHAR(40) NOT NULL, target_email VARCHAR(150) NOT NULL, code_hash VARCHAR(255) NOT NULL, expires_at DATETIME NOT NULL, attempts TINYINT UNSIGNED NOT NULL DEFAULT 0, used TINYINT(1) NOT NULL DEFAULT 0, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, INDEX idx_recovery_codes_user_purpose (user_id,purpose,used,created_at))");
     $pdo->exec("CREATE TABLE IF NOT EXISTS login_attempts (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, email_hash CHAR(64) NOT NULL, ip_hash CHAR(64) NOT NULL, attempted_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, INDEX idx_login_attempts_email_time (email_hash, attempted_at), INDEX idx_login_attempts_ip_time (ip_hash, attempted_at), INDEX idx_login_attempts_attempted_at (attempted_at))");
     $otpHashColumn = $pdo->prepare("SELECT CHARACTER_MAXIMUM_LENGTH FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='otp_codes' AND COLUMN_NAME='code_hash'");
     $otpHashColumn->execute();

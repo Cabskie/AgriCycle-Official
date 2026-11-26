@@ -32,6 +32,7 @@ No map, payment, SMS, social-login, or third-party authentication integration wa
 ## Application features
 
 - Registration, login, email verification, and moderator account review.
+- Optional verified backup email, password reset by email PIN, and primary email recovery through the verified backup address.
 - User roles: `member`, `provider`, `requester`, `both`, `moderator`, and `admin`.
 - Marketplace listings with search, material filters, availability dates, and optional images.
 - Marketplace search suggestions drawn from current approved listing names.
@@ -51,6 +52,9 @@ Users begin as members. Verified users can acquire provider or requester capabil
 3. The application creates a six-digit email PIN, stores a hash of it with an expiry, and attempts to send it using Gmail SMTP.
 4. After the email is verified, moderators can review the account.
 5. A moderator-approved, verified account can use the protected marketplace features.
+6. A backup email supplied at registration or added from the profile must be verified with its own PIN before it can be used for recovery.
+
+Password recovery sends a short-lived PIN to either the verified primary email or the verified backup email. Recovering a forgotten primary address requires a PIN to the verified backup, followed by verification of the replacement address. Changing email while signed in requires the current password and verification of the new address.
 
 If registration was submitted with a mistyped email and remains pending with email verification incomplete, submitting registration again with the same email or phone updates that incomplete account and issues a fresh PIN. Verified or moderator-reviewed accounts are not replaceable through this retry path.
 
@@ -92,6 +96,7 @@ The current code includes these protections:
 - Parameterized PDO queries for database operations.
 - Password hashing and verification using PHP's password API.
 - Hashed, expiring email PINs with verification attempt limits and resend throttling.
+- Separate hashed, expiring recovery PINs for backup email verification, password reset, and primary email changes.
 - Session-bound CSRF tokens on POST forms.
 - Session cookie settings including `HttpOnly`, `SameSite`, strict session mode, and secure cookies when HTTPS is detected or configured.
 - Session ID regeneration at authentication transitions and a 30-minute inactivity timeout.
@@ -112,6 +117,7 @@ These are implementation details, not a substitute for deployment configuration,
 - `includes/db.php`: PDO connection and database initialization.
 - `includes/functions.php`: shared session, authorization, CSRF, validation, notification, and upload helpers.
 - `includes/email.php`: Gmail SMTP PIN delivery.
+- `account_email.php`, `forgot_password.php`, and `recover_email.php`: verified email management and account recovery.
 - `includes/header.php` and `includes/footer.php`: shared navigation, Bootstrap assets, and theme behavior.
 - `index.php`: public marketplace and listing search.
 - `listings.php`: listing creation and management.

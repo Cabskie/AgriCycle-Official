@@ -438,6 +438,12 @@
  .profile-edit{
    padding:24px;
  }
+ .profile-sidebar-column{
+   display:grid;
+   align-content:start;
+   gap:18px;
+   min-width:0;
+ }
  .profile-main{
    display:grid;
    gap:18px;
@@ -518,11 +524,27 @@
    font-weight:700;
  }
 
+ @media(min-width:769px){
+   .profile-layout{
+     grid-template-columns:minmax(260px,340px) minmax(0,1fr);
+     align-items:start;
+   }
+   .profile-about .profile-detail-grid{grid-template-columns:1fr}
+   .profile-about .profile-detail-grid>div:first-child{border-top:0;padding-top:0}
+ }
+
  @media(max-width:768px){
    .profile-layout{grid-template-columns:1fr}
+   .profile-layout{row-gap:0}
+   .profile-sidebar-column,.profile-main{display:contents}
+   .profile-card,.profile-about,.profile-main>section{grid-column:auto;grid-row:auto}
+   .profile-card{margin-bottom:24px}
+   .profile-about,.profile-main>section{margin-bottom:18px}
    .profile-detail-grid{grid-template-columns:1fr}
    .profile-stats{grid-template-columns:1fr}
  }
+ .account-email-layout{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:start}
+ @media(max-width:768px){.account-email-layout{grid-template-columns:1fr}}
  .listing-visual .listing-image{
    width:100%;
    height:150px;
@@ -543,6 +565,11 @@
    border-radius:10px;
    border:1px solid #dfe5dc;
    margin-top:10px;
+ }
+ button.circle-btn{
+   border:0;
+   padding:0;
+   cursor:pointer;
  }
  html[data-theme="dark"] .provider-profile-link{
    color:#d5e5d8!important;

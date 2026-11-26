@@ -16,7 +16,7 @@ function smtpCommand($socket,$command,$expected){
   return $response;
 }
 
-function sendVerificationEmail($to,$name,$pin){
+function sendVerificationEmail($to,$name,$pin,$purpose='email verification'){
   if(!defined('SMTP_HOST')||!defined('SMTP_USER')||!defined('SMTP_PASS')) return false;
   $host=SMTP_HOST;$port=defined('SMTP_PORT')?SMTP_PORT:587;
   $socket=@stream_socket_client('tcp://'.$host.':'.$port,$errno,$error,15);
@@ -35,8 +35,8 @@ function sendVerificationEmail($to,$name,$pin){
   smtpCommand($socket,'DATA',[354]);
   $from=defined('SMTP_FROM')?SMTP_FROM:SMTP_USER;
   $fromName=defined('SMTP_FROM_NAME')?SMTP_FROM_NAME:'AgriCycle';
-  $subject='AgriCycle email verification PIN';
-  $body="Hello ".trim($name).",\n\nYour AgriCycle verification PIN is: ".$pin."\n\nThis PIN expires in 10 minutes.\n";
+  $subject='AgriCycle '.trim($purpose).' PIN';
+  $body="Hello ".trim($name).",\n\nYour AgriCycle PIN for ".trim($purpose)." is: ".$pin."\n\nThis PIN expires in 10 minutes. If you did not request it, you can ignore this email.\n";
   $headers="From: ".$fromName." <".$from.">\r\n";
   $headers.="To: <".$to.">\r\n";
   $headers.="Subject: ".$subject."\r\n";

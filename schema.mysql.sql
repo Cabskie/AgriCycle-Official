@@ -2,6 +2,8 @@ CREATE TABLE users (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   name VARCHAR(100) NOT NULL,
   email VARCHAR(150) UNIQUE NOT NULL,
+  backup_email VARCHAR(150) NULL,
+  backup_email_verified TINYINT(1) NOT NULL DEFAULT 0,
   password VARCHAR(255) NOT NULL,
   phone VARCHAR(30), barangay VARCHAR(100), age TINYINT UNSIGNED, address VARCHAR(255), profile_picture VARCHAR(255), hide_phone TINYINT(1) DEFAULT 0, hide_address TINYINT(1) DEFAULT 0,
   bio TEXT, gender VARCHAR(80), farm_business TEXT, crop_waste_interests TEXT,
@@ -28,6 +30,18 @@ CREATE TABLE reports (
 );
 CREATE TABLE otp_codes (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, user_id INT UNSIGNED NOT NULL, code_hash VARCHAR(255) NOT NULL, channel ENUM('email') DEFAULT 'email', expires_at DATETIME NOT NULL, attempts TINYINT UNSIGNED DEFAULT 0, used TINYINT(1) DEFAULT 0, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE recovery_codes (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id INT UNSIGNED NOT NULL,
+  purpose VARCHAR(40) NOT NULL,
+  target_email VARCHAR(150) NOT NULL,
+  code_hash VARCHAR(255) NOT NULL,
+  expires_at DATETIME NOT NULL,
+  attempts TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  used TINYINT(1) NOT NULL DEFAULT 0,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_recovery_codes_user_purpose (user_id, purpose, used, created_at)
 );
 CREATE TABLE login_attempts (
   id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
