@@ -11,7 +11,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
   $reason=is_string($_POST['reason']??null)?$_POST['reason']:'';
   $details=is_string($_POST['details']??null)?trim($_POST['details']):'';
   $allowedReasons=['malicious_intent','spam','harassment','fraud','other'];
-  $reportedStmt=$pdo->prepare('SELECT id,role FROM users WHERE id=?');
+  $reportedStmt=$pdo->prepare('SELECT id,role,status,email_verified FROM users WHERE id=?');
   $reportedStmt->execute([$reportedUserId]);
   $reportedAccount=$reportedStmt->fetch(PDO::FETCH_ASSOC);
   $targetIsValid=false;
@@ -27,8 +27,8 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
     $participants=$targetStmt->fetch(PDO::FETCH_ASSOC);
     $targetIsValid=$participants&&in_array($reportedUserId,[(int)$participants['requester_id'],(int)$participants['provider_id']],true);
   }
-  if($reportedUserId<1||$reportedUserId===(int)$u['id']||!$reportedAccount||in_array($reportedAccount['role'],['admin','moderator'],true)){
-    flash('error','Select a valid user other than yourself.');
+  if($reportedUserId<1||$reportedUserId===(int)$u['id']||!$reportedAccount||$reportedAccount['status']!=='verified'||(int)$reportedAccount['email_verified']!==1||in_array($reportedAccount['role'],['admin','moderator'],true)){
+    flash('error','Select an eligible, verified user other than yourself.');
   }elseif(!$targetIsValid){
     flash('error','The selected user is not associated with that content.');
   }elseif(!in_array($reason,$allowedReasons,true)){
@@ -45,8 +45,8 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
   }
   header('Location:report.php');exit;
 }
-$stmt=$pdo->prepare('SELECT id,name,role FROM users WHERE id=?');$stmt->execute([$reportedUserId]);$reported=$reportedUserId?$stmt->fetch(PDO::FETCH_ASSOC):null;
-if(!$reported){$stmt=$pdo->prepare("SELECT id,name,role FROM users WHERE id<>? AND role NOT IN ('admin','moderator') ORDER BY name");$stmt->execute([(int)$u['id']]);$reportedRows=$stmt->fetchAll(PDO::FETCH_ASSOC);}else{$reportedRows=[];}
+$stmt=$pdo->prepare("SELECT id,name,role FROM users WHERE id=? AND status='verified' AND email_verified=1 AND role NOT IN ('admin','moderator')");$stmt->execute([$reportedUserId]);$reported=$reportedUserId?$stmt->fetch(PDO::FETCH_ASSOC):null;
+if(!$reported){$stmt=$pdo->prepare("SELECT id,name,role FROM users WHERE id<>? AND status='verified' AND email_verified=1 AND role NOT IN ('admin','moderator') ORDER BY name");$stmt->execute([(int)$u['id']]);$reportedRows=$stmt->fetchAll(PDO::FETCH_ASSOC);}else{$reportedRows=[];}
 $stmt=$pdo->prepare("SELECT r.*,u.name reported_name FROM reports r JOIN users u ON u.id=r.reported_user_id WHERE r.reporter_id=? ORDER BY r.created_at DESC");$stmt->execute([$u['id']]);$myReports=$stmt->fetchAll(PDO::FETCH_ASSOC);
 $pageTitle='Report user | AgriCycle';require 'includes/header.php';
 ?>
