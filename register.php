@@ -16,12 +16,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($backupEmail !== '' && $backupEmail === $email) {
       throw new InvalidArgumentException('Use a different email address for your backup email.');
     }
-    $phone = normalizePhone($_POST['phone'] ?? '');
-    if (!preg_match('/^09\d{9}$/', $phone)) {
-      flash('error', 'Enter a valid Philippine mobile number (09XXXXXXXXX).');
+    $phoneInput = is_string($_POST['phone'] ?? null) ? trim($_POST['phone']) : '';
+    if (!preg_match('/^(?:09[0-9]{9}|\+639[0-9]{9}|639[0-9]{9})$/D', $phoneInput)) {
+      flash('error', 'Enter a Philippine mobile number as 09XXXXXXXXX, +639XXXXXXXXX, or 639XXXXXXXXX.');
       header('Location: register.php');
       exit;
     }
+    $phone = normalizePhone($phoneInput);
     $age = (int)($_POST['age'] ?? 0);
     if ($age < 13 || $age > 120) {
       flash('error', 'Enter a valid age between 13 and 120.');
@@ -141,7 +142,7 @@ require 'includes/header.php';
   <div class="row g-3">
     <div class="col-md-6"><label for="registerName">Full name</label><input class="form-control" id="registerName" name="name" required></div>
     <div class="col-md-3"><label for="registerAge">Age</label><input class="form-control" id="registerAge" name="age" type="number" min="13" max="120" required></div>
-    <div class="col-md-3"><label for="registerPhone">Phone</label><input class="form-control" id="registerPhone" name="phone" type="tel" inputmode="tel" maxlength="13" pattern="(?:09[0-9]{9}|\+63[0-9]{10}|63[0-9]{10})" title="Enter 09 followed by 9 digits, or +63 followed by 10 digits." placeholder="09XXXXXXXXX" required></div>
+    <div class="col-md-3"><label for="registerPhone">Phone</label><input class="form-control" id="registerPhone" name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="13" pattern="(?:09[0-9]{9}|\+639[0-9]{9}|639[0-9]{9})" title="Enter 09XXXXXXXXX, +639XXXXXXXXX, or 639XXXXXXXXX." placeholder="09XXXXXXXXX" aria-describedby="registerPhoneHelp" required><small id="registerPhoneHelp" class="form-text text-muted">Use 11 digits starting with 09, 13 characters starting with +639, or 12 digits starting with 639.</small></div>
     <div class="col-12"><label for="registerEmail">Email address</label><input class="form-control" id="registerEmail" type="email" name="email" required></div>
     <div class="col-12"><label for="registerBackupEmail">Backup email (optional)</label><input class="form-control" id="registerBackupEmail" type="email" name="backup_email" autocomplete="email" placeholder="Use an address you can access if you lose your primary email"><small class="form-text text-muted">We will send a separate PIN to verify it before it can be used for recovery.</small></div>
     <div class="col-md-6"><label for="registerBarangay">Barangay</label><select class="form-control" id="registerBarangay" name="barangay" required><option value="">Select barangay</option><?php foreach(barangayOptions() as$barangay):?><option value="<?=h($barangay)?>"><?=h($barangay)?></option><?php endforeach;?></select></div>

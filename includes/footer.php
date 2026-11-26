@@ -32,4 +32,16 @@ document.querySelectorAll('[data-password-toggle]').forEach(button=>{
   });
 });
 </script>
+<script>
+const registerPhone=document.getElementById('registerPhone');
+if(registerPhone){
+  const setPhoneLength=()=>{
+    const value=registerPhone.value;
+    const maxLength=value.startsWith('+')?13:(value.startsWith('6')?12:11);
+    if(value.length>maxLength)registerPhone.value=value.slice(0,maxLength);
+  };
+  registerPhone.addEventListener('input',setPhoneLength);
+  setPhoneLength();
+}
+</script>
 </body></html>
