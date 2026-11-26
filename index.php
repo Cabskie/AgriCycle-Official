@@ -5,12 +5,14 @@ $sql="SELECT l.*,u.name provider FROM listings l JOIN users u ON u.id=l.provider
 if($q){$sql.=" AND (l.title LIKE ? OR l.waste_type LIKE ? OR l.location LIKE ?)";$x="%$q%";$params=[$x,$x,$x];}
 if($type){$sql.=" AND l.waste_type=?";$params[]=$type;} $sql.=" ORDER BY l.created_at DESC";
 $stmt=$pdo->prepare($sql);$stmt->execute($params);$listings=$stmt->fetchAll(PDO::FETCH_ASSOC);
+$suggestionStmt=$pdo->query("SELECT DISTINCT title FROM listings WHERE status='approved' AND (availability_until IS NULL OR availability_until>=CURRENT_DATE) ORDER BY title");
+$materialSuggestions=$suggestionStmt->fetchAll(PDO::FETCH_COLUMN);
 $pageTitle='AgriCycle | Crop Waste Marketplace'; require 'includes/header.php';
 ?>
 <main>
 <section class="hero"><div class="hero-leaf leaf-a"></div><div class="hero-leaf leaf-b"></div><div class="container hero-grid">
 <div><div class="eyebrow"><span></span> Community crop waste exchange</div><h1>Turn agricultural waste<br>into <em>new value.</em></h1><p>Find, offer, and reuse crop waste with farmers and verified members across Tanauan, Leyte.</p>
-<form class="search-box" method="get"><div class="search-field"><span>⌕</span><input name="q" value="<?=h($q)?>" placeholder="Search rice straw, husks, stalks..."></div><button class="btn btn-green">Search materials</button></form>
+<form class="search-box" method="get"><div class="search-field"><span>⌕</span><input name="q" list="marketplaceMaterials" value="<?=h($q)?>" placeholder="Search rice straw, husks, stalks..." autocomplete="off"><datalist id="marketplaceMaterials"><?php foreach($materialSuggestions as$materialSuggestion):?><option value="<?=h($materialSuggestion)?>"><?php endforeach;?></datalist></div><button class="btn btn-green">Search materials</button></form>
 </div><div class="hero-art"><div class="sun"></div><div class="hill hill-1"></div><div class="hill hill-2"></div><div class="rice-badge">♻<strong>Waste<br><span>into worth</span></strong></div></div>
 </div></section>
 <section class="market-section"><div class="container"><div class="section-heading"><div><p class="eyebrow-text">AVAILABLE NOW</p><h2>Browse crop waste</h2></div><a href="listings.php" class="text-link">Post an offer →</a></div>

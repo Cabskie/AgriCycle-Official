@@ -7,14 +7,18 @@ $u=currentUser();
 if($_SERVER['REQUEST_METHOD']==='POST'&&isset($_POST['listing_id'])){
   $listingId=(int)$_POST['listing_id'];
   $quantityInput=$_POST['quantity']??'';
+  $quantityUnitInput=$_POST['quantity_unit']??'';
   $messageInput=$_POST['message']??'';
-  $quantity=is_string($quantityInput)?trim($quantityInput):'';
+  $quantityAmount=is_string($quantityInput)?trim($quantityInput):'';
+  $quantityUnit=is_string($quantityUnitInput)?$quantityUnitInput:'';
   $message=is_string($messageInput)?trim($messageInput):'';
-  if($listingId<1||$quantity===''||strlen($quantity)>100||$message===''||strlen($message)>1000){
-    flash('error','Enter a valid quantity and a message of 1,000 characters or fewer.');
+  $validQuantity=preg_match('/^\d+(?:\.\d{1,2})?$/D',$quantityAmount)===1&&strlen($quantityAmount)<=20&&(float)$quantityAmount>0;
+  if($listingId<1||!$validQuantity||!in_array($quantityUnit,['kg','grams','sacks'],true)||$message===''||strlen($message)>1000){
+    flash('error','Enter a valid quantity in kg, grams, or sacks and a message of 1,000 characters or fewer.');
     header('Location:requests.php');
     exit;
   }
+  $quantity=$quantityAmount.' '.$quantityUnit;
   $availableListing=$pdo->prepare('SELECT id,title,provider_id FROM listings WHERE id=? AND status=\'approved\' AND (availability_until IS NULL OR availability_until>=CURRENT_DATE)');
   $availableListing->execute([$listingId]);
   $availableListing=$availableListing->fetch(PDO::FETCH_ASSOC);
@@ -120,5 +124,5 @@ require 'includes/header.php';
     </div></section><?php endif;?>
   </div>
 </div></main>
-<?php if($listing):?><div class="modal fade" id="requestModal"><div class="modal-dialog modal-dialog-centered"><div class="modal-content"><form method="post"><?=csrfField()?><input type="hidden" name="listing_id" value="<?=$listingId?>"><div class="modal-header"><h5>Request <?=h($listing['title'])?></h5><button class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body"><label>Quantity needed</label><input class="form-control mb-3" name="quantity" required placeholder="e.g. 20 sacks"><label>Message to <?=h($listing['provider'])?></label><textarea class="form-control" name="message" rows="3" required></textarea></div><div class="modal-footer"><button class="btn btn-light" data-bs-dismiss="modal" type="button">Cancel</button><button class="btn btn-green">Send request</button></div></form></div></div></div><?php endif;?>
+<?php if($listing):?><div class="modal fade" id="requestModal"><div class="modal-dialog modal-dialog-centered"><div class="modal-content"><form method="post"><?=csrfField()?><input type="hidden" name="listing_id" value="<?=$listingId?>"><div class="modal-header"><h5>Request <?=h($listing['title'])?></h5><button class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body"><label for="requestQuantity">Quantity needed</label><div class="row g-2 mb-3"><div class="col-7"><input class="form-control" id="requestQuantity" name="quantity" type="number" min="0.01" step="0.01" required placeholder="e.g. 20"></div><div class="col-5"><select class="form-select" name="quantity_unit" aria-label="Quantity unit" required><option value="kg">kg</option><option value="grams">Grams</option><option value="sacks">Sacks</option></select></div></div><label for="requestMessage">Message to <?=h($listing['provider'])?></label><textarea class="form-control" id="requestMessage" name="message" rows="3" required></textarea></div><div class="modal-footer"><button class="btn btn-light" data-bs-dismiss="modal" type="button">Cancel</button><button class="btn btn-green">Send request</button></div></form></div></div></div><?php endif;?>
 <?php require 'includes/footer.php';?>

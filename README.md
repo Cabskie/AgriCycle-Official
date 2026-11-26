@@ -42,6 +42,8 @@ Open http://localhost:8080
 
    Registration stores only a `password_hash()` result. Confirm that exactly one account was updated, then sign in and review the account.
 
+If a registration is still pending and its email has not been verified, submitting registration again with its email or phone updates that incomplete registration and issues a new PIN. Verified accounts and accounts already reviewed by a moderator cannot be replaced this way.
+
 Never put database or SMTP passwords in source control. Rotate any app password shared in chat or source files, then supply the replacement only through server environment variables or the protected private configuration file. Configure TLS and an HTTP-to-HTTPS redirect at the web server or hosting provider; if TLS terminates at a proxy, configure PHP so HTTPS is correctly detected before enabling `AGRICYCLE_FORCE_HTTPS`.
 
 POST requests require session-bound CSRF tokens, and database writes use prepared statements. Image uploads are authenticated where required, MIME-checked, limited to 5 MB and 40 megapixels, and saved with random names as JPG, PNG, or WebP. `uploads/.htaccess` blocks script extensions on Apache; Nginx and other servers must be configured separately to deny script execution under `/uploads/`. Keep PHP and dependencies current, and back up the database before applying schema changes.

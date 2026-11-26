@@ -108,6 +108,21 @@ function normalizePhone($phone){
   }
   return $digits;
 }
+function findIncompleteRegistrationId(PDO $pdo,string $email,string $phone): ?int {
+  $existingUsers=$pdo->query('SELECT id,email,phone,role,status,email_verified FROM users')->fetchAll(PDO::FETCH_ASSOC);
+  $matches=[];
+  foreach($existingUsers as$registeredUser){
+    if(normalizeEmail($registeredUser['email'])!==$email&&normalizePhone($registeredUser['phone'])!==$phone) continue;
+    if($registeredUser['role']!=='member'||$registeredUser['status']!=='pending'||(int)$registeredUser['email_verified']!==0){
+      throw new RuntimeException('The email address or phone number is already registered.');
+    }
+    $matches[]=(int)$registeredUser['id'];
+  }
+  if(count($matches)>1){
+    throw new RuntimeException('More than one incomplete registration matches these details.');
+  }
+  return $matches[0]??null;
+}
 function isSeriousNotification(array $notification){
   $type=strtolower($notification['type']??'');
   $title=strtolower($notification['title']??'');

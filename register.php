@@ -22,19 +22,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       exit;
     }
     $address = '';
-    $existingUsers = $pdo->query('SELECT email,phone FROM users')->fetchAll(PDO::FETCH_ASSOC);
-    foreach ($existingUsers as $registeredUser) {
-      if (normalizeEmail($registeredUser['email']) === $email) {
-        flash('error', 'This Gmail account is already registered.');
-        header('Location: register.php');
-        exit;
-      }
-      if (normalizePhone($registeredUser['phone']) === $phone) {
-        flash('error', 'This phone number is already registered.');
-        header('Location: register.php');
-        exit;
-      }
-    }
     $name = trim($_POST['name'] ?? '');
     $password = (string)($_POST['password'] ?? '');
     $barangay = trim($_POST['barangay'] ?? '');
@@ -44,14 +31,33 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!in_array($barangay, barangayOptions(), true)) {
       throw new InvalidArgumentException('Choose a valid barangay');
     }
-    $stmt = $pdo->prepare('INSERT INTO users(name,email,password,phone,barangay,address,age,role,status,email_verified) VALUES(?,?,?,?,?,?,?,?,?,0)');
-    $stmt->execute([$name, $email, password_hash($password, PASSWORD_DEFAULT), $phone, $barangay, $address, $age, 'member', 'pending']);
-    $newUserId = (int)$pdo->lastInsertId();
     $pin = str_pad((string)random_int(0, 999999), 6, '0', STR_PAD_LEFT);
-    $pdo->prepare('UPDATE otp_codes SET used=1 WHERE user_id=? AND used=0')->execute([$newUserId]);
     $issuedAt = time();
-    $pdo->prepare('INSERT INTO otp_codes(user_id,code_hash,channel,expires_at,attempts,used,created_at) VALUES(?,?,?,?,0,0,?)')
-      ->execute([$newUserId, password_hash($pin, PASSWORD_DEFAULT), 'email', date('Y-m-d H:i:s', $issuedAt + 600), date('Y-m-d H:i:s', $issuedAt)]);
+    $pdo->beginTransaction();
+    try {
+      $incompleteRegistrationId = findIncompleteRegistrationId($pdo, $email, $phone);
+      if ($incompleteRegistrationId !== null) {
+        $stmt = $pdo->prepare("UPDATE users SET name=?,email=?,password=?,phone=?,barangay=?,address=?,age=?,role='member',status='pending',email_verified=0 WHERE id=? AND role='member' AND status='pending' AND email_verified=0");
+        $stmt->execute([$name, $email, password_hash($password, PASSWORD_DEFAULT), $phone, $barangay, $address, $age, $incompleteRegistrationId]);
+        if ($stmt->rowCount() !== 1) {
+          throw new RuntimeException('The incomplete registration could not be updated.');
+        }
+        $newUserId = $incompleteRegistrationId;
+      } else {
+        $stmt = $pdo->prepare('INSERT INTO users(name,email,password,phone,barangay,address,age,role,status,email_verified) VALUES(?,?,?,?,?,?,?,?,?,0)');
+        $stmt->execute([$name, $email, password_hash($password, PASSWORD_DEFAULT), $phone, $barangay, $address, $age, 'member', 'pending']);
+        $newUserId = (int)$pdo->lastInsertId();
+      }
+      $pdo->prepare('UPDATE otp_codes SET used=1 WHERE user_id=? AND used=0')->execute([$newUserId]);
+      $pdo->prepare('INSERT INTO otp_codes(user_id,code_hash,channel,expires_at,attempts,used,created_at) VALUES(?,?,?,?,0,0,?)')
+        ->execute([$newUserId, password_hash($pin, PASSWORD_DEFAULT), 'email', date('Y-m-d H:i:s', $issuedAt + 600), date('Y-m-d H:i:s', $issuedAt)]);
+      $pdo->commit();
+    } catch (Throwable $e) {
+      if ($pdo->inTransaction()) {
+        $pdo->rollBack();
+      }
+      throw $e;
+    }
     $mailErrorMessage = null;
     try {
       $sent = sendVerificationEmail($email, $name, $pin);
@@ -77,7 +83,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     ];
     $_SESSION['_last_activity'] = time();
     $_SESSION['pending_email_user'] = $newUserId;
-    flash('success', 'Registration submitted. Enter the email verification PIN to continue.');
+    flash('success', $incompleteRegistrationId !== null
+      ? 'Registration details updated. Enter the new email verification PIN to continue.'
+      : 'Registration submitted. Enter the email verification PIN to continue.');
     header('Location: verification.php');
     exit;
   } catch (Throwable $e) {
