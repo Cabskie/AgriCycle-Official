@@ -203,3 +203,20 @@ function saveUploadedImage($fieldName,$directory='uploads'){
   if(!move_uploaded_file($file['tmp_name'],$target)) throw new RuntimeException('Could not save uploaded image');
   return $directory.'/'.$name;
 }
+function cameraCaptureAbsolutePath($image){
+  if(!is_string($image)||!preg_match('#^uploads/camera-inbox/([a-f0-9]{32})\.jpg$#i',$image,$matches)) return null;
+  $uploadRoot=realpath(__DIR__.DIRECTORY_SEPARATOR.'..'.DIRECTORY_SEPARATOR.'uploads'.DIRECTORY_SEPARATOR.'camera-inbox');
+  $imagePath=$uploadRoot?realpath($uploadRoot.DIRECTORY_SEPARATOR.$matches[1].'.jpg'):false;
+  if(!$uploadRoot||!$imagePath||strpos($imagePath,$uploadRoot.DIRECTORY_SEPARATOR)!==0||!is_file($imagePath)||!is_readable($imagePath)) return null;
+  return $imagePath;
+}
+function isCameraCapturedImage($image){
+  return is_string($image)&&preg_match('#^uploads/camera-inbox/[a-f0-9]{32}\.jpg$#iD',$image)===1;
+}
+function storedUploadAbsolutePath($image){
+  if(!is_string($image)||!preg_match('#^uploads/(?:camera-inbox/)?[a-f0-9]{32}\.(jpg|png|webp)$#i',$image)) return null;
+  $uploadRoot=realpath(__DIR__.DIRECTORY_SEPARATOR.'..'.DIRECTORY_SEPARATOR.'uploads');
+  $imagePath=$uploadRoot?realpath(dirname(__DIR__).DIRECTORY_SEPARATOR.str_replace('/',DIRECTORY_SEPARATOR,$image)):false;
+  if(!$uploadRoot||!$imagePath||strpos($imagePath,$uploadRoot.DIRECTORY_SEPARATOR)!==0||!is_file($imagePath)||!is_readable($imagePath)) return null;
+  return $imagePath;
+}

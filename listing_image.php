@@ -15,13 +15,13 @@ $isOwner=$user&&(int)$listing['provider_id']===(int)$user['id'];
 $isAvailable=empty($listing['availability_until'])||$listing['availability_until']>=date('Y-m-d');
 if(!$isOwner&&($listing['status']!=='approved'||!$isAvailable)){http_response_code(404);exit;}
 
-if(!preg_match('#^uploads/([a-f0-9]{32})\.(jpg|png|webp)$#i',(string)$listing['image'],$matches)){
+if(!preg_match('#^uploads/(?:camera-inbox/)?[a-f0-9]{32}\.(jpg|png|webp)$#i',(string)$listing['image'])){
   http_response_code(404);
   exit;
 }
 
 $uploadsPath=realpath(__DIR__.DIRECTORY_SEPARATOR.'uploads');
-$imagePath=realpath(__DIR__.DIRECTORY_SEPARATOR.'uploads'.DIRECTORY_SEPARATOR.$matches[1].'.'.strtolower($matches[2]));
+$imagePath=realpath(__DIR__.DIRECTORY_SEPARATOR.str_replace('/',DIRECTORY_SEPARATOR,(string)$listing['image']));
 if(!$uploadsPath||!$imagePath||strpos($imagePath,$uploadsPath.DIRECTORY_SEPARATOR)!==0||!is_file($imagePath)||!is_readable($imagePath)){
   http_response_code(404);
   exit;

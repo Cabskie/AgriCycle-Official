@@ -52,6 +52,9 @@ if (!$usingMysql) {
     $pdo->exec("CREATE INDEX IF NOT EXISTS idx_login_attempts_email_time ON login_attempts(email_hash, attempted_at)");
     $pdo->exec("CREATE INDEX IF NOT EXISTS idx_login_attempts_ip_time ON login_attempts(ip_hash, attempted_at)");
     $pdo->exec("CREATE INDEX IF NOT EXISTS idx_login_attempts_attempted_at ON login_attempts(attempted_at)");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS camera_devices (user_id INTEGER PRIMARY KEY, token_hash CHAR(64) NOT NULL UNIQUE, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS camera_captures (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, image TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
+    $pdo->exec("CREATE INDEX IF NOT EXISTS idx_camera_captures_user_created ON camera_captures(user_id, created_at)");
 }else{
     $mysqlProfileColumns=[
         'bio'=>'TEXT NULL','gender'=>'VARCHAR(80) NULL','farm_business'=>'TEXT NULL','crop_waste_interests'=>'TEXT NULL',
@@ -75,6 +78,8 @@ if (!$usingMysql) {
     $pdo->exec("CREATE TABLE IF NOT EXISTS profile_gallery (id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, user_id INT UNSIGNED NOT NULL, image VARCHAR(255) NOT NULL, caption VARCHAR(255), created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)");
     $pdo->exec("CREATE TABLE IF NOT EXISTS recovery_codes (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, user_id INT UNSIGNED NOT NULL, purpose VARCHAR(40) NOT NULL, target_email VARCHAR(150) NOT NULL, code_hash VARCHAR(255) NOT NULL, expires_at DATETIME NOT NULL, attempts TINYINT UNSIGNED NOT NULL DEFAULT 0, used TINYINT(1) NOT NULL DEFAULT 0, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, INDEX idx_recovery_codes_user_purpose (user_id,purpose,used,created_at))");
     $pdo->exec("CREATE TABLE IF NOT EXISTS login_attempts (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, email_hash CHAR(64) NOT NULL, ip_hash CHAR(64) NOT NULL, attempted_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, INDEX idx_login_attempts_email_time (email_hash, attempted_at), INDEX idx_login_attempts_ip_time (ip_hash, attempted_at), INDEX idx_login_attempts_attempted_at (attempted_at))");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS camera_devices (user_id INT UNSIGNED PRIMARY KEY, token_hash CHAR(64) NOT NULL UNIQUE, created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP)");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS camera_captures (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, user_id INT UNSIGNED NOT NULL, image VARCHAR(255) NOT NULL, created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, INDEX idx_camera_captures_user_created (user_id, created_at))");
     $otpHashColumn = $pdo->prepare("SELECT CHARACTER_MAXIMUM_LENGTH FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='otp_codes' AND COLUMN_NAME='code_hash'");
     $otpHashColumn->execute();
     $otpHashLength = $otpHashColumn->fetchColumn();

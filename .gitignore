@@ -6,4 +6,6 @@
 *.db
 /uploads/**
 !/uploads/.htaccess
+!/uploads/camera-inbox/
+!/uploads/camera-inbox/.htaccess
 /includes/agricycle-secrets.php

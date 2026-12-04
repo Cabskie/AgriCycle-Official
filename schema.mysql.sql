@@ -52,3 +52,15 @@ CREATE TABLE login_attempts (
   INDEX idx_login_attempts_ip_time (ip_hash, attempted_at),
   INDEX idx_login_attempts_attempted_at (attempted_at)
 );
+CREATE TABLE camera_devices (
+  user_id INT UNSIGNED PRIMARY KEY,
+  token_hash CHAR(64) NOT NULL UNIQUE,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE camera_captures (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id INT UNSIGNED NOT NULL,
+  image VARCHAR(255) NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_camera_captures_user_created (user_id, created_at)
+);

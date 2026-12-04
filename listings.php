@@ -129,7 +129,7 @@ $pageTitle='My Listings | AgriCycle';
 require 'includes/header.php';
 ?>
 <main class="dashboard-page"><div class="container">
-  <div class="page-heading"><div><p class="eyebrow-text">YOUR OFFERS</p><h1>Manage listings</h1></div><button class="btn btn-green" data-bs-toggle="modal" data-bs-target="#listingModal">＋ New listing</button></div>
+  <div class="page-heading"><div><p class="eyebrow-text">YOUR OFFERS</p><h1>Manage listings</h1></div><div class="d-flex flex-wrap gap-2"><a class="btn btn-outline-green" href="camera_inbox.php">Camera inbox</a><button class="btn btn-green" data-bs-toggle="modal" data-bs-target="#listingModal">＋ New listing</button></div></div>
   <?php if($m=flash('success')):?><div class="alert alert-success"><?=h($m)?></div><?php endif;?>
   <?php if($m=flash('error')):?><div class="alert alert-danger"><?=h($m)?></div><?php endif;?>
   <div class="table-card"><table class="table align-middle"><thead><tr><th>Material</th><th>Quantity</th><th>Price</th><th>Availability until</th><th>Status</th><th>Submitted</th><th>Actions</th></tr></thead><tbody>
@@ -178,7 +178,7 @@ require 'includes/header.php';
     <div class="col-md-4"><label>Price</label><input class="form-control" name="price" value="<?=h($l['price'])?>"></div>
     <div class="col-md-4"><label>Location</label><input class="form-control" name="location" value="<?=h($l['location'])?>" required></div>
     <div class="col-md-6"><label>Availability Until</label><input class="form-control" type="date" name="availability_until" min="<?=$today?>" value="<?=!empty($l['availability_until'])&&$l['availability_until']>=$today?h($l['availability_until']):h(date('Y-m-d',strtotime('+30 days')))?>" required></div>
-    <div class="col-12"><?php if(!empty($l['image'])):?><img src="listing_image.php?id=<?=intval($l['id'])?>" alt="Current listing image" class="listing-preview mb-2"><?php endif;?></div>
+    <div class="col-12"><?php if(!empty($l['image'])):?><?php if(isCameraCapturedImage($l['image'])):?><span class="badge rounded-pill text-bg-success mb-2">Captured with AgriCycle device</span><br><?php endif;?><img src="listing_image.php?id=<?=intval($l['id'])?>" alt="Current listing image" class="listing-preview mb-2"><?php endif;?></div>
     <div class="col-12"><label>Replace listing image <small class="text-muted">(optional)</small></label><input class="form-control" type="file" name="listing_image" accept="image/jpeg,image/png,image/webp"></div>
     <div class="col-12"><label>Possible reuse</label><input class="form-control" name="reuse" value="<?=h($l['reuse'])?>"></div>
     <div class="col-12"><label>Description</label><textarea class="form-control" name="description" rows="3"><?=h($l['description'])?></textarea></div>

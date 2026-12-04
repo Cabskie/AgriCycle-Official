@@ -48,4 +48,40 @@ Users can add an optional backup email during registration or from their profile
 
 Never put database or SMTP passwords in source control. Rotate any app password shared in chat or source files, then supply the replacement only through server environment variables or the protected private configuration file. Configure TLS and an HTTP-to-HTTPS redirect at the web server or hosting provider; if TLS terminates at a proxy, configure PHP so HTTPS is correctly detected before enabling `AGRICYCLE_FORCE_HTTPS`.
 
-POST requests require session-bound CSRF tokens, and database writes use prepared statements. Image uploads are authenticated where required, MIME-checked, limited to 5 MB and 40 megapixels, and saved with random names as JPG, PNG, or WebP. `uploads/.htaccess` blocks script extensions on Apache; Nginx and other servers must be configured separately to deny script execution under `/uploads/`. Keep PHP and dependencies current, and back up the database before applying schema changes.
+POST requests require session-bound CSRF tokens, and database writes use prepared statements. Image uploads are authenticated where required, MIME-checked, limited to 5 MB and 40 megapixels, and saved with random names as JPG, PNG, or WebP. `uploads/.htaccess` blocks script extensions on Apache, and `uploads/camera-inbox/.htaccess` denies direct access to private camera captures. Nginx and other servers must be configured separately to deny script execution under `/uploads/` and direct HTTP access to `/uploads/camera-inbox/`. Keep PHP and dependencies current, and back up the database before applying schema changes.
+
+## ESP32-CAM local live view and photo inbox
+
+The local prototype uses the AI-Thinker camera sketch at `firmware/agricycle_camera/agricycle_camera.ino`. It replaces the manufacturer's 4WD program with a camera-only access point and live JPEG stream. Save the original source first if you may want the robot functions back. In Arduino IDE, select **AI Thinker ESP32-CAM**, set a private AP password of at least 8 characters in the sketch, and upload it. The board creates a `AgriCycle-Camera` Wi-Fi network at `192.168.4.1`.
+
+With the computer connected to that Wi-Fi, open **Listings → Camera inbox → Live camera** at the local AgriCycle site, connect to the camera, and use **Take and save photo**. Saved photos appear in the inbox, where you can attach or delete them. The browser sends saved frames using your signed-in provider session; this flow does not need a device token.
+
+Verified providers can also create a device token in **Listings → Camera inbox** for firmware that uploads directly. Copy it when displayed; it is shown only once. Rotating or revoking the token disables the previous value. Direct firmware uploads send JPEG bytes to `https://YOUR_SITE/camera_upload.php` with these headers:
+
+```text
+Content-Type: image/jpeg
+X-AgriCycle-Device-Token: YOUR_DEVICE_TOKEN
+```
+
+The direct-upload endpoint accepts JPEG images up to 5 MB and 40 megapixels. Device-captured listing photos are marked with a “Captured with AgriCycle device” badge; the image itself is not altered. To use a capture for a new listing, create the listing first, then attach the photo from the inbox. Keep device tokens secret and configure hosted servers to accept request bodies of at least 5 MB over HTTPS.
+
+Some free hosts may place a browser-only JavaScript challenge in front of PHP routes. ESP32 firmware cannot complete that challenge, so test direct device uploads on the actual host before relying on them. The Android Chrome BLE demo below instead sends the final listing through the signed-in browser form.
+
+For local ESP32 testing only, the PHP development server can accept HTTP uploads from private network addresses when `AGRICYCLE_ALLOW_LOCAL_CAMERA_HTTP=1` is set. For example, in PowerShell run this from the project directory:
+
+```powershell
+$env:AGRICYCLE_ALLOW_LOCAL_CAMERA_HTTP = '1'
+php -S 0.0.0.0:8080
+```
+
+This option is honored only when `AGRICYCLE_ENV=development`; hosted production still requires HTTPS. HTTP does not encrypt the device token, so use this only on a trusted private Wi-Fi network and rotate the token after testing. Stop the server with Ctrl+C and remove the environment variable when finished.
+
+Open `http://localhost:8080` in the computer's browser. For the ESP32, use the computer's Wi-Fi IPv4 address (find it with `ipconfig`) in the endpoint URL, for example `http://192.168.1.20:8080/camera_upload.php`; `localhost` on the ESP32 refers to the ESP32 itself. Keep both devices on the same trusted Wi-Fi network. The existing manufacturer firmware still needs upload support before it can send photos.
+
+## Temporary Render camera endpoint test
+
+`render-camera-test/` contains a stateless Node.js API for checking whether the ESP32 can make an authenticated HTTPS upload to Render instead of InfinityFree. It validates JPEG content up to 5 MB and returns a test ID, but deliberately discards every image. It is not connected to the AgriCycle inbox and is not suitable for keeping photos.
+
+To deploy it, create a Render **Web Service** from this repository and set **Root Directory** to `render-camera-test`, **Build Command** to `npm install`, and **Start Command** to `npm start`. Choose the Free instance for the test and add an `AGRICYCLE_TEST_DEVICE_TOKEN` environment variable containing a random secret of at least 32 characters. Keep the token out of Git and do not send it in chat. Render provides an HTTPS `onrender.com` URL; the test upload route is `/api/camera-test` and the health route is `/health`.
+
+The test upload requires `Content-Type: image/jpeg` and `X-AgriCycle-Device-Token`. A successful response has `stored: false`. Free Render services sleep when idle and have an ephemeral filesystem, so this test does not persist images. After connectivity works, persistent uploads require object storage such as R2 and a separate integration with the AgriCycle PHP inbox.
